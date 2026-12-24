@@ -82,7 +82,6 @@ if DATABASE_URL:
         'default': dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
-            conn_health_checks=True,
             ssl_require=not DEBUG,
         )
     }
@@ -117,6 +116,10 @@ STORAGES = {
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', BASE_DIR / 'media'))
+
+# Uploads go to Cloudinary when CLOUDINARY_URL is set, otherwise to MEDIA_ROOT.
+if os.environ.get('CLOUDINARY_URL'):
+    STORAGES['default'] = {'BACKEND': 'apps.common.storage.CloudinaryStorage'}
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -174,14 +177,4 @@ SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('Bearer',),
     'USER_ID_FIELD': 'id',
     'USER_ID_CLAIM': 'user_id',
-}
-
-# Print full tracebacks to the server logs, also when DEBUG=False.
-LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'handlers': {'console': {'class': 'logging.StreamHandler'}},
-    'loggers': {
-        'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False},
-    },
 }

@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 
 class Ministry(models.Model):
@@ -23,11 +24,23 @@ class Ministry(models.Model):
         help_text='Leave blank for a major ministry. Set this to nest it under another ministry.',
     )
     poster_image = models.ImageField(upload_to='ministries/posters/', blank=True, null=True)
+    meeting_day = models.CharField(max_length=100, blank=True, default='')
+    meeting_time = models.CharField(max_length=100, blank=True, default='')
+    location = models.CharField(max_length=255, blank=True, default='')
+    # Set only by the seed migration. Permanent ministries cannot be deleted,
+    # renamed or moved; everything else about them can be edited.
+    slug = models.SlugField(max_length=255, unique=True, blank=True, null=True, editable=False)
+    is_permanent = models.BooleanField(default=False, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        super().clean()
+        if self._state.adding and not self.parent_id:
+            raise ValidationError({'parent': 'New ministries must be sub-ministries. Choose a main ministry.'})
 
     class Meta:
         verbose_name_plural = "Ministries"

@@ -9,34 +9,15 @@ class SubMinistrySerializer(serializers.ModelSerializer):
     so this never recurses.
     """
     leader_name = serializers.ReadOnlyField(source='leader.full_name')
-    poster_image_url = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Ministry
-        fields = [
-            'id', 'name', 'description', 'leader', 'leader_name',
-            'poster_image', 'poster_image_url', 'created_at', 'updated_at',
-        ]
-
-    def get_poster_image_url(self, obj):
-        if obj.poster_image:
-            request = self.context.get('request')
-            return request.build_absolute_uri(obj.poster_image.url) if request else obj.poster_image.url
-        return None
-
-
-class MinistrySerializer(serializers.ModelSerializer):
-    leader_name = serializers.ReadOnlyField(source='leader.full_name')
+    leader_title = serializers.ReadOnlyField(source='leader.role_title')
     leader_photo = serializers.SerializerMethodField()
     poster_image_url = serializers.SerializerMethodField()
-    parent_name = serializers.ReadOnlyField(source='parent.name')
-    sub_ministries = SubMinistrySerializer(many=True, read_only=True)
 
     class Meta:
         model = Ministry
         fields = [
-            'id', 'name', 'description', 'leader', 'leader_name', 'leader_photo',
-            'parent', 'parent_name', 'sub_ministries',
+            'id', 'name', 'description', 'leader', 'leader_name', 'leader_title',
+            'leader_photo', 'parent', 'slug', 'is_permanent', 'meeting_day', 'meeting_time', 'location',
             'poster_image', 'poster_image_url', 'created_at', 'updated_at',
         ]
 
@@ -51,6 +32,53 @@ class MinistrySerializer(serializers.ModelSerializer):
             request = self.context.get('request')
             return request.build_absolute_uri(obj.poster_image.url) if request else obj.poster_image.url
         return None
+
+
+class MinistrySerializer(serializers.ModelSerializer):
+    leader_name = serializers.ReadOnlyField(source='leader.full_name')
+    leader_title = serializers.ReadOnlyField(source='leader.role_title')
+    leader_photo = serializers.SerializerMethodField()
+    poster_image_url = serializers.SerializerMethodField()
+    parent_name = serializers.ReadOnlyField(source='parent.name')
+    sub_ministries = SubMinistrySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Ministry
+        fields = [
+            'id', 'name', 'description', 'leader', 'leader_name', 'leader_title',
+            'leader_photo', 'slug', 'is_permanent', 'meeting_day', 'meeting_time', 'location',
+            'parent', 'parent_name', 'sub_ministries',
+            'poster_image', 'poster_image_url', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['slug', 'is_permanent']
+
+    def get_leader_photo(self, obj):
+        if obj.leader and obj.leader.photo:
+            request = self.context.get('request')
+            return request.build_absolute_uri(obj.leader.photo.url) if request else obj.leader.photo.url
+        return None
+
+    def get_poster_image_url(self, obj):
+        if obj.poster_image:
+            request = self.context.get('request')
+            return request.build_absolute_uri(obj.poster_image.url) if request else obj.poster_image.url
+        return None
+
+    def validate(self, attrs):
+        instance = self.instance
+        if instance is None:
+            if not attrs.get('parent'):
+                raise serializers.ValidationError(
+                    {'parent': 'New ministries must be sub-ministries. Choose a main ministry.'})
+            return attrs
+        if instance.is_permanent:
+            if 'name' in attrs and attrs['name'] != instance.name:
+                raise serializers.ValidationError({'name': 'A permanent ministry cannot be renamed.'})
+            if 'parent' in attrs and attrs['parent'] != instance.parent:
+                raise serializers.ValidationError({'parent': 'A permanent ministry cannot be moved.'})
+        elif 'parent' in attrs and attrs['parent'] is None and instance.parent_id:
+            raise serializers.ValidationError({'parent': 'A sub-ministry must stay under a main ministry.'})
+        return attrs
 
     def validate_parent(self, value):
         if value is None:

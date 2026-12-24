@@ -1,5 +1,6 @@
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, re_path, include
+from django.views.static import serve
 from django.conf import settings
 from django.conf.urls.static import static
 from .views import home
@@ -24,8 +25,10 @@ urlpatterns = [
     path('api/v1/sermons/', include('apps.sermons.urls')),
 ]
 
-# User-uploaded files live on Render's persistent disk. Static assets are served
-# by WhiteNoise in production; Django serves them directly during development.
-urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Serve uploads in every environment: django.conf.urls.static.static() adds
+# nothing when DEBUG=False, which made uploaded images return 404 in production.
+urlpatterns += [
+    re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+]
 if settings.DEBUG:
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

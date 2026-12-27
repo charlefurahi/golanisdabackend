@@ -35,6 +35,12 @@ services:
         value: https://sdachurch-golani.vercel.app
       - key: FRONTEND_URL
         value: https://sdachurch-golani.vercel.app
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: media
       - key: CLOUDINARY_URL
         sync: false
       - key: MEDIA_ROOT

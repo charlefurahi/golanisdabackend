@@ -1,8 +1,11 @@
 """Store uploaded files on Cloudinary; the database keeps only the file's path."""
+import mimetypes
 import os
 import posixpath
 import uuid
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 
 import cloudinary
 import cloudinary.uploader
@@ -59,4 +62,52 @@ class CloudinaryStorage(Storage):
 
     def _open(self, name, mode='rb'):
         with urlopen(self.url(name)) as response:
+            return ContentFile(response.read(), name=name)
+
+
+@deconstructible
+class SupabaseStorage(Storage):
+    """Store uploads in a public Supabase Storage bucket (REST API)."""
+
+    def __init__(self):
+        self.base = os.environ.get('SUPABASE_URL', '').rstrip('/')
+        self.key = os.environ.get('SUPABASE_SECRET_KEY', '')
+        self.bucket = os.environ.get('SUPABASE_BUCKET', 'media')
+
+    def _request(self, method, path, data=None, content_type=None):
+        headers = {
+            'apikey': self.key,
+            'Authorization': f'Bearer {self.key}',
+            'User-Agent': 'golanisda-backend',  # secret keys reject browser agents
+        }
+        if content_type:
+            headers['Content-Type'] = content_type
+        url = f'{self.base}/storage/v1/object/{self.bucket}/{quote(path)}'
+        try:
+            with urlopen(Request(url, data=data, headers=headers, method=method), timeout=60) as res:
+                return res.read()
+        except HTTPError as error:
+            detail = error.read().decode(errors='replace')
+            raise OSError(f'Supabase Storage {method} failed ({error.code}): {detail}') from error
+
+    def _save(self, name, content):
+        folder = posixpath.dirname(name.replace('\\', '/'))
+        ext = os.path.splitext(name)[1].lower()
+        new_name = posixpath.join(folder, uuid.uuid4().hex + ext)
+        content.seek(0)
+        mime = mimetypes.guess_type(new_name)[0] or 'application/octet-stream'
+        self._request('POST', new_name, content.read(), mime)
+        return new_name
+
+    def url(self, name):
+        return f'{self.base}/storage/v1/object/public/{self.bucket}/{quote(name)}'
+
+    def exists(self, name):
+        return False  # every upload gets a unique name
+
+    def delete(self, name):
+        self._request('DELETE', name)
+
+    def _open(self, name, mode='rb'):
+        with urlopen(self.url(name), timeout=60) as response:
             return ContentFile(response.read(), name=name)

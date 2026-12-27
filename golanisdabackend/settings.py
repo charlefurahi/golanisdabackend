@@ -117,8 +117,10 @@ STORAGES = {
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', BASE_DIR / 'media'))
 
-# Uploads go to Cloudinary when CLOUDINARY_URL is set, otherwise to MEDIA_ROOT.
-if os.environ.get('CLOUDINARY_URL'):
+# Uploads go to Supabase when configured, then Cloudinary, otherwise MEDIA_ROOT.
+if os.environ.get('SUPABASE_URL') and os.environ.get('SUPABASE_SECRET_KEY'):
+    STORAGES['default'] = {'BACKEND': 'apps.common.storage.SupabaseStorage'}
+elif os.environ.get('CLOUDINARY_URL'):
     STORAGES['default'] = {'BACKEND': 'apps.common.storage.CloudinaryStorage'}
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

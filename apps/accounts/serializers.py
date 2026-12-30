@@ -3,6 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -12,6 +13,7 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     is_admin = serializers.ReadOnlyField()
     avatar_url = serializers.SerializerMethodField()
+    profile_completed = serializers.ReadOnlyField()
 
     class Meta:
         model = User
@@ -19,8 +21,20 @@ class UserSerializer(serializers.ModelSerializer):
             'id', 'email', 'first_name', 'last_name', 'phone', 'role',
             'is_admin', 'is_staff', 'is_active', 'avatar', 'avatar_url',
             'created_at', 'updated_at',
+            'gender', 'date_of_birth', 'residence', 'membership_status', 'home_church',
+            'baptism_year', 'ministry', 'occupation', 'emergency_contact', 'profile_completed',
         ]
         read_only_fields = ['id', 'role', 'is_staff', 'is_active', 'created_at', 'updated_at']
+
+    def validate_date_of_birth(self, value):
+        if value and value > timezone.localdate():
+            raise serializers.ValidationError('Date of birth cannot be in the future.')
+        return value
+
+    def validate_baptism_year(self, value):
+        if value and not 1900 <= value <= timezone.localdate().year:
+            raise serializers.ValidationError('Enter a valid year.')
+        return value
 
     def get_avatar_url(self, obj):
         request = self.context.get('request')

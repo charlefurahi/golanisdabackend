@@ -50,6 +50,10 @@ class PhotoViewSet(viewsets.ModelViewSet):
         if not files:
             return Response({'images': ['At least one file is required.']}, status=status.HTTP_400_BAD_REQUEST)
 
-        created = [Photo.objects.create(album=album, image=f) for f in files]
+        # check every file first, so a bad one does not leave half an upload behind
+        checks = [PhotoSerializer(data={'album': album.pk, 'image': f}, context={'request': request}) for f in files]
+        for check in checks:
+            check.is_valid(raise_exception=True)
+        created = [check.save() for check in checks]
         serializer = PhotoSerializer(created, many=True, context={'request': request})
         return Response(serializer.data, status=status.HTTP_201_CREATED)

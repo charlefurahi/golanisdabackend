@@ -20,6 +20,20 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=ROLE_MEMBER)
     avatar = models.ImageField(upload_to='accounts/avatars/', blank=True, null=True)
     is_active_member = models.BooleanField(default=True)
+
+    # church profile, filled in after registration
+    gender = models.CharField(max_length=10, blank=True, default='', choices=[('male', 'Male'), ('female', 'Female')])
+    date_of_birth = models.DateField(blank=True, null=True)
+    residence = models.CharField(max_length=150, blank=True, default='')
+    membership_status = models.CharField(max_length=20, blank=True, default='', choices=[
+        ('member', 'Baptised member'), ('attending', 'Attending, not yet baptised'),
+        ('visitor', 'Visitor'), ('transferring', 'Transferring membership'),
+    ])
+    home_church = models.CharField(max_length=150, blank=True, default='')
+    baptism_year = models.PositiveSmallIntegerField(blank=True, null=True)
+    ministry = models.CharField(max_length=100, blank=True, default='')
+    occupation = models.CharField(max_length=100, blank=True, default='')
+    emergency_contact = models.CharField(max_length=150, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -30,6 +44,10 @@ class User(AbstractUser):
 
     class Meta:
         ordering = ['-created_at']
+
+    @property
+    def profile_completed(self):
+        return all([self.phone, self.gender, self.residence, self.membership_status])
 
     def __str__(self):
         return self.email

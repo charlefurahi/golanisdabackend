@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
 from .models import User
@@ -24,3 +25,11 @@ class UserAdmin(DjangoUserAdmin):
             'fields': ('email', 'password1', 'password2', 'role', 'is_staff', 'is_superuser'),
         }),
     )
+
+
+# church profile fields on the user page
+_user_admin = admin.site._registry.get(get_user_model())
+if _user_admin:
+    type(_user_admin).fieldsets = tuple(type(_user_admin).fieldsets or ()) + (('Church profile', {'fields': (
+        'gender', 'date_of_birth', 'residence', 'membership_status', 'home_church',
+        'baptism_year', 'ministry', 'occupation', 'emergency_contact')}),)

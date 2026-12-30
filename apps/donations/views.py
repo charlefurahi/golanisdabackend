@@ -52,7 +52,8 @@ class DonationViewSet(viewsets.ModelViewSet):
 
         donation = Donation.objects.filter(transaction_id=transaction_id).first()
         if donation:
-            return Response({'verified': True, 'donation': DonationSerializer(donation).data})
+            # no donor names or contacts to anonymous callers
+            return Response({'verified': True, 'donation': {'amount': donation.amount, 'date': donation.date}})
         return Response({'verified': False, 'detail': 'No donation found with that transaction ID.'})
 
 

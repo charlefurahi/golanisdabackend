@@ -35,6 +35,22 @@ class AdminUserSerializer(UserSerializer):
     class Meta(UserSerializer.Meta):
         read_only_fields = ['id', 'created_at', 'updated_at']
 
+    def validate(self, attrs):
+        # only a superuser may grant access or change a superuser
+        actor = self.context['request'].user
+        if not actor.is_superuser:
+            if self.instance and self.instance.is_superuser:
+                raise serializers.ValidationError('Only a superuser can change this account.')
+            if {'role', 'is_staff'} & set(attrs):
+                raise serializers.ValidationError('Only a superuser can change roles.')
+        return attrs
+
+
+def _sign_out_everywhere(user):
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+    for token in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=token)
+
 
 def _tokens_for_user(user):
     refresh = RefreshToken.for_user(user)
@@ -114,6 +130,7 @@ class ChangePasswordSerializer(serializers.Serializer):
         user = self.context['request'].user
         user.set_password(self.validated_data['new_password'])
         user.save()
+        _sign_out_everywhere(user)
         return user
 
 
@@ -153,4 +170,5 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         user = self.validated_data['user']
         user.set_password(self.validated_data['new_password'])
         user.save()
+        _sign_out_everywhere(user)
         return user

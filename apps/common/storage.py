@@ -7,6 +7,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from rest_framework.exceptions import ValidationError
+
 import cloudinary
 import cloudinary.uploader
 import cloudinary.utils
@@ -65,6 +67,10 @@ class CloudinaryStorage(Storage):
             return ContentFile(response.read(), name=name)
 
 
+ALLOWED_UPLOADS = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp3', '.m4a', '.wav', '.ogg', '.pdf'}
+MAX_UPLOAD = 25 * 1024 * 1024
+
+
 @deconstructible
 class SupabaseStorage(Storage):
     """Store uploads in a public Supabase Storage bucket (REST API)."""
@@ -91,6 +97,10 @@ class SupabaseStorage(Storage):
             raise OSError(f'Supabase Storage {method} failed ({error.code}): {detail}') from error
 
     def _save(self, name, content):
+        if os.path.splitext(name)[1].lower() not in ALLOWED_UPLOADS:
+            raise ValidationError({'file': 'Only images, MP3/M4A/WAV audio and PDF files are allowed.'})
+        if content.size > MAX_UPLOAD:
+            raise ValidationError({'file': 'The file is larger than 25 MB.'})
         folder = posixpath.dirname(name.replace('\\', '/'))
         ext = os.path.splitext(name)[1].lower()
         new_name = posixpath.join(folder, uuid.uuid4().hex + ext)

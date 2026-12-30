@@ -15,12 +15,23 @@ from .serializers import (
 )
 
 
+from apps.security.scam import scan
+
+
 class ContactMessageCreateView(generics.CreateAPIView):
     """Public endpoint — anyone can submit a contact / prayer request message."""
 
     queryset = ContactMessage.objects.all()
     serializer_class = ContactMessageSerializer
     permission_classes = [permissions.AllowAny]
+
+    def perform_create(self, serializer):
+        data = serializer.validated_data
+        suspicious, reasons = scan(data.get('email', ''), f"{data.get('subject', '')} {data.get('message', '')}")
+        if not suspicious:
+            serializer.save()
+            return
+        serializer.save(subject=f"[SUSPECTED SCAM: {', '.join(reasons)}] {data.get('subject') or ''}"[:200])
 
 
 class ContactAdminListView(generics.ListAPIView):
@@ -70,7 +81,7 @@ class NewsletterUnsubscribeView(APIView):
         try:
             subscriber = NewsletterSubscriber.objects.get(email=email)
         except NewsletterSubscriber.DoesNotExist:
-            return Response({'detail': 'No such subscription.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'detail': 'Unsubscribed successfully.'}, status=status.HTTP_200_OK)
 
         subscriber.is_active = False
         subscriber.unsubscribed_at = timezone.now()

@@ -10,6 +10,10 @@ class Sermon(models.Model):
         blank=True,
         related_name='sermons',
     )
+    speaker_name = models.CharField(
+        max_length=255, blank=True, default='',
+        help_text='Guest preacher who is not in Leadership',
+    )
     description = models.TextField(blank=True, null=True)
     scripture = models.CharField(max_length=255, blank=True, null=True, help_text='e.g. John 3:16-21')
     category = models.CharField(max_length=100, blank=True, null=True)
@@ -25,7 +29,7 @@ class Sermon(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.title} - {self.speaker.full_name if self.speaker else 'Unknown Speaker'}"
+        return f"{self.title} - {self.speaker.full_name if self.speaker else self.speaker_name or 'Unknown Speaker'}"
 
     class Meta:
         ordering = ['-preach_date']

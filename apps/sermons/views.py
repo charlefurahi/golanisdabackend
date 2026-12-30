@@ -15,8 +15,8 @@ class SermonViewSet(viewsets.ModelViewSet):
     serializer_class = SermonSerializer
     permission_classes = [IsAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ['category', 'speaker', 'is_featured', 'is_published']
-    search_fields = ['title', 'description', 'scripture']
+    filterset_fields = ['category', 'is_featured', 'is_published']
+    search_fields = ['title', 'description', 'scripture', 'speaker_name', 'speaker__full_name']
     ordering_fields = ['preach_date', 'created_at', 'title']
 
     def get_queryset(self):
@@ -24,6 +24,12 @@ class SermonViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not (user.is_authenticated and (user.is_staff or getattr(user, 'role', None) == 'admin')):
             qs = qs.filter(is_published=True)
+        # ?speaker= takes a leader's ID or a guest preacher's name
+        speaker = self.request.query_params.get('speaker', '').strip()
+        if speaker.isdigit():
+            qs = qs.filter(speaker_id=speaker)
+        elif speaker:
+            qs = qs.filter(speaker_name__iexact=speaker)
         return qs
 
     @action(detail=False, methods=['get'])
@@ -46,5 +52,13 @@ class SermonViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def speakers(self, request):
         speakers = Leadership.objects.filter(sermons__isnull=False).distinct().order_by('full_name')
-        serializer = LeadershipSerializer(speakers, many=True, context={'request': request})
-        return Response(serializer.data)
+        data = list(LeadershipSerializer(speakers, many=True, context={'request': request}).data)
+        guests = (
+            Sermon.objects.filter(speaker__isnull=True, is_published=True)
+            .exclude(speaker_name='')
+            .values_list('speaker_name', flat=True)
+            .distinct()
+            .order_by('speaker_name')
+        )
+        data += [{'id': name, 'full_name': name} for name in guests]
+        return Response(data)

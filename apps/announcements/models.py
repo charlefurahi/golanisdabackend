@@ -1,3 +1,5 @@
+from django.core.validators import FileExtensionValidator
+from django.utils import timezone
 from django.db import models
 
 
@@ -14,15 +16,16 @@ class Announcement(models.Model):
     ]
 
     title = models.CharField(max_length=255)
-    content = models.TextField()
-    announcement_date = models.DateField()
-    expire_date = models.DateField(null=True, blank=True)
+    content = models.TextField('Description', blank=True, default='')
+    announcement_date = models.DateField(default=timezone.localdate)
     priority = models.CharField(max_length=20, choices=PRIORITY_CHOICES, default=PRIORITY_NORMAL)
     is_pinned = models.BooleanField(default=False)
     is_published = models.BooleanField(default=True)
     poster_image = models.ImageField(upload_to='announcements/posters/', null=True, blank=True)
-    pdf_file = models.FileField(upload_to='announcements/pdfs/', null=True, blank=True)
-
+    pdf_file = models.FileField(
+        'PDF', upload_to='announcements/pdfs/', null=True,
+        validators=[FileExtensionValidator(['pdf'])],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
